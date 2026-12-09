@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#071b26" />
+    <title>Nautical Chart Studio</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self' https://ideihm.covam.es; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cartas NCS" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand" aria-label="Nautical Chart Studio">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <div><strong>Nautical Chart</strong><span>STUDIO</span></div>
+      </div>
+      <div class="file-actions">
+        <button id="inspectorToggle" class="button inspector-toggle" type="button" aria-controls="inspectorPanel" aria-expanded="false">☰ Panel</button>
+        <input id="fileInput" type="file" accept="image/png,.png" hidden />
+        <button id="ihmButton" class="button button-ihm" type="button">Abrir IHM</button>
+        <button id="openButton" class="button button-primary" type="button">Abrir carta PNG</button>
+        <button id="exportButton" class="button" type="button" disabled>Exportar vista</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="toolbar" aria-label="Herramientas de trazado">
+        <div class="tool-group" role="radiogroup" aria-label="Herramienta activa">
+          <button class="tool active" type="button" data-tool="pan" role="radio" aria-checked="true" title="Mover carta (V o espacio)">
+            <span aria-hidden="true">✥</span><small>Mover</small>
+          </button>
+          <button class="tool" type="button" data-tool="select" role="radio" aria-checked="false" title="Seleccionar y mover rutas (S)">
+            <span aria-hidden="true">⌖</span><small>Elegir</small>
+          </button>
+          <button class="tool" type="button" data-tool="gpspoint" role="radio" aria-checked="false" title="Marcar punto y obtener coordenadas (G)">
+            <span aria-hidden="true">⊕</span><small>Punto GPS</small>
+          </button>
+          <button class="tool" type="button" data-tool="ruler" role="radio" aria-checked="false" title="Regla de rumbo (R)">
+            <span aria-hidden="true">⌁</span><small>Regla</small>
+          </button>
+          <button class="tool" type="button" data-tool="protractor" role="radio" aria-checked="false" title="Transportador de 360 grados (T)">
+            <span aria-hidden="true">⊙</span><small>360°</small>
+          </button>
+          <button class="tool" type="button" data-tool="pencil" role="radio" aria-checked="false" title="Lápiz (P)">
+            <span aria-hidden="true">✎</span><small>Lápiz</small>
+          </button>
+          <button class="tool" type="button" data-tool="label" role="radio" aria-checked="false" title="Añadir etiqueta (L)">
+            <span aria-hidden="true">Aa</span><small>Etiqueta</small>
+          </button>
+          <button class="tool" type="button" data-tool="eraser" role="radio" aria-checked="false" title="Borrador (E)">
+            <span aria-hidden="true">◇</span><small>Borrar</small>
+          </button>
+        </div>
+        <div class="tool-separator"></div>
+        <button id="undoButton" class="icon-button" type="button" title="Deshacer (Ctrl+Z)" disabled>↶</button>
+        <button id="redoButton" class="icon-button" type="button" title="Rehacer (Ctrl+Y)" disabled>↷</button>
+        <button id="deleteButton" class="icon-button" type="button" title="Eliminar ruta seleccionada (Supr)" disabled>⌫</button>
+        <button id="clearButton" class="icon-button danger" type="button" title="Borrar todos los trazos" disabled>×</button>
+      </aside>
+
+      <section id="viewport" class="viewport" aria-label="Carta náutica interactiva">
+        <canvas id="chartCanvas"></canvas>
+        <form id="labelEditor" class="label-editor" hidden>
+          <input id="labelTextInput" type="text" maxlength="120" placeholder="Escribe una etiqueta…" autocomplete="off" />
+          <select id="labelSizeInput" aria-label="Tamaño de etiqueta">
+            <option value="12">12 px</option>
+            <option value="16" selected>16 px</option>
+            <option value="20">20 px</option>
+            <option value="28">28 px</option>
+            <option value="36">36 px</option>
+          </select>
+          <button type="submit">Añadir</button>
+          <button id="cancelLabelButton" type="button" aria-label="Cancelar">×</button>
+        </form>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-compass" aria-hidden="true"><i>N</i><span></span></div>
+          <p class="eyebrow">MESA DE DERROTA DIGITAL</p>
+          <h1>Carga tu carta náutica</h1>
+          <p>Arrastra aquí una imagen PNG de alta resolución o selecciónala desde tu equipo.</p>
+          <div class="empty-actions">
+            <button id="emptyIhmButton" class="button button-ihm" type="button">Abrir desde IHM</button>
+            <button id="emptyOpenButton" class="button button-primary" type="button">Seleccionar PNG</button>
+            <button id="restoreSessionButton" class="button" type="button" hidden>Restaurar última sesión</button>
+          </div>
+          <small>La imagen se procesa localmente y nunca abandona este dispositivo.</small>
+        </div>
+        <div id="dropOverlay" class="drop-overlay" hidden><strong>Suelta la carta para abrirla</strong></div>
+
+        <div class="compass-widget" aria-hidden="true">
+          <span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span>
+          <i></i>
+        </div>
+
+        <div id="measurementPanel" class="measurement-panel" hidden>
+          <span>RUMBO VERDADERO</span>
+          <strong id="bearingValue">000°</strong>
+          <div><span id="distanceValue">0 px</span><small id="deltaValue">ΔX 0 · ΔY 0</small></div>
+        </div>
+
+        <div id="vesselHud" class="vessel-hud" hidden aria-live="off">
+          <strong id="vesselHudPosition">—</strong>
+          <span id="vesselHudMotion">—</span>
+        </div>
+
+        <div class="zoom-controls">
+          <button id="zoomOutButton" type="button" aria-label="Alejar">−</button>
+          <output id="zoomValue">100%</output>
+          <button id="zoomInButton" type="button" aria-label="Acercar">+</button>
+          <button id="fitButton" type="button" title="Ajustar carta a la ventana">Ajustar</button>
+        </div>
+      </section>
+
+      <aside id="inspectorPanel" class="inspector">
+        <section>
+          <p class="section-label">CARTA ACTIVA</p>
+          <div id="chartMetadata" class="chart-metadata empty">
+            <strong>Ninguna carta</strong><span>Abre un archivo PNG para empezar</span>
+          </div>
+          <button id="downloadIhmButton" class="inspector-download" type="button" disabled>Descargar carta completa con herramientas</button>
+          <p id="cacheInfo" class="field-help"></p>
+          <button id="clearCacheButton" class="inspector-download" type="button" disabled>Borrar cartas guardadas</button>
+          <div class="project-actions">
+            <input id="projectFileInput" type="file" accept=".ncs.json,application/json" hidden />
+            <button id="saveProjectButton" class="inspector-download" type="button" disabled>Guardar proyecto</button>
+            <button id="openProjectButton" class="inspector-download" type="button">Abrir proyecto</button>
+          </div>
+        </section>
+        <section>
+          <p class="section-label">TRAZO</p>
+          <label class="field-label" for="colorInput">Color</label>
+          <div class="color-row">
+            <input id="colorInput" type="color" value="#ff5b3d" />
+            <button class="swatch active" type="button" data-color="#ff5b3d" aria-label="Coral"></button>
+            <button class="swatch" type="button" data-color="#ffd166" aria-label="Amarillo"></button>
+            <button class="swatch" type="button" data-color="#21d4bd" aria-label="Turquesa"></button>
+            <button class="swatch" type="button" data-color="#ffffff" aria-label="Blanco"></button>
+          </div>
+          <label class="field-label" for="widthInput">Grosor <output id="widthValue">3 px</output></label>
+          <input id="widthInput" class="range" type="range" min="1" max="12" value="3" />
+          <label class="check-row"><input id="snapBearing" type="checkbox" /> Ajustar rumbo cada 5° (como Mayús)</label>
+        </section>
+        <section>
+          <p class="section-label">EMBARCACIÓN</p>
+          <label class="field-label" for="vesselSource">Fuente de posición
+            <select id="vesselSource">
+              <option value="off" selected>Desactivada</option>
+              <option value="device">GPS de este dispositivo</option>
+                          </select>
+          </label>
+          <dl class="vessel-readout">
+            <div><dt>Latitud</dt><dd id="vesselLatitude">—</dd></div>
+            <div><dt>Longitud</dt><dd id="vesselLongitude">—</dd></div>
+            <div><dt>Rumbo (COG)</dt><dd id="vesselCourse">—</dd></div>
+            <div><dt>Velocidad (SOG)</dt><dd id="vesselSpeed">—</dd></div>
+          </dl>
+          <label class="check-row"><input id="vesselFollow" type="checkbox" disabled /> Seguir embarcación</label>
+          <label class="check-row"><input id="keepAwake" type="checkbox" checked /> <span id="keepAwakeLabel">Mantener pantalla encendida</span></label>
+          <div class="gps-actions">
+            <button id="vesselCenterButton" class="inspector-download" type="button" disabled>Centrar</button>
+            <button id="vesselClearTrailButton" class="inspector-download" type="button" disabled>Borrar estela</button>
+          </div>
+          <p id="vesselStatus" class="field-help" aria-live="polite">Elige una fuente para mostrar tu posición sobre la carta.</p>
+        </section>
+        <section>
+          <p class="section-label">PUNTO GPS</p>
+          <form id="gpsPointForm">
+            <div class="gps-grid">
+              <label class="field-label" for="gpsLatitude">Latitud<input id="gpsLatitude" type="text" placeholder="36° 46.000′ N" disabled /></label>
+              <label class="field-label" for="gpsLongitude">Longitud<input id="gpsLongitude" type="text" placeholder="006° 21.000′ W" disabled /></label>
+            </div>
+            <label class="field-label" for="gpsPointName">Etiqueta<input id="gpsPointName" type="text" maxlength="40" placeholder="WP 01" disabled /></label>
+            <div class="gps-actions">
+              <button id="addGpsPointButton" class="inspector-download" type="submit" disabled>Añadir desde coordenadas</button>
+              <button id="copyGpsPointButton" class="inspector-download" type="button" disabled>Copiar coordenadas</button>
+            </div>
+            <p id="gpsPointHelp" class="field-help">Disponible en cartas descargadas desde el IHM.</p>
+          </form>
+        </section>
+        <section>
+          <p class="section-label">ESCALA DE LA CARTA</p>
+          <label class="field-label" for="scaleInput">Píxeles por milla náutica</label>
+          <div class="unit-input"><input id="scaleInput" type="number" min="0.01" step="0.01" placeholder="Sin calibrar" /><span>px / NM</span></div>
+          <p id="scaleHelp" class="field-help">Al indicar la escala, la regla mostrará distancias en millas náuticas.</p>
+        </section>
+        <section class="shortcuts">
+          <p class="section-label">AYUDA RÁPIDA</p>
+          <p><kbd>S</kbd> seleccionar <kbd>G</kbd> punto GPS <kbd>L</kbd> etiqueta</p>
+          <p><kbd>R</kbd> regla <kbd>T</kbd> transportador <kbd>P</kbd> lápiz</p>
+          <p><kbd>V</kbd> mover · <kbd>E</kbd> borrar · <kbd>Supr</kbd> eliminar</p>
+          <p><kbd>⇧</kbd> ajusta el rumbo cada 5°</p>
+          <p><kbd>Rueda</kbd> zoom · <kbd>Espacio</kbd> mover</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span id="statusText"><i></i> Listo para cargar una carta</span>
+      <span id="cursorPosition">X — · Y —</span>
+      <span>Rumbos: 000°–359°</span>
+    </footer>
+
+    <dialog id="ihmDialog" class="ihm-dialog">
+      <form id="ihmForm" method="dialog">
+        <header>
+          <div><p class="section-label">SERVICIO OFICIAL WMS</p><h2>Abrir carta del IHM</h2></div>
+          <button id="closeIhmButton" class="dialog-close" type="button" aria-label="Cerrar">×</button>
+        </header>
+        <p class="dialog-intro">Selecciona la extensión geográfica y Nautical Chart Studio descargará las capas del Instituto Hidrográfico de la Marina.</p>
+        <button id="sanlucarPresetButton" class="preset-button" type="button"><strong>Preset · Broa de Sanlúcar</strong><span>Desembocadura, Bonanza y mar abierto</span></button>
+        <fieldset>
+          <legend>Extensión en CRS:84</legend>
+          <label>Oeste<input id="ihmWest" name="west" type="number" min="-180" max="180" step="0.001" value="-6.55" required /></label>
+          <label>Este<input id="ihmEast" name="east" type="number" min="-180" max="180" step="0.001" value="-6.32" required /></label>
+          <label>Sur<input id="ihmSouth" name="south" type="number" min="-90" max="90" step="0.001" value="36.65" required /></label>
+          <label>Norte<input id="ihmNorth" name="north" type="number" min="-90" max="90" step="0.001" value="36.88" required /></label>
+        </fieldset>
+        <div class="dialog-options">
+          <label>Capas<select id="ihmLayerMode"><option value="combined" selected>P4 + P5 combinadas</option><option value="p5">P5 · máximo detalle</option><option value="p4">P4 · aproximación</option></select></label>
+          <label>Resolución máxima<select id="ihmResolution"><option value="2048">2.048 px</option><option value="4096" selected>4.096 px</option><option value="8192">8.192 px</option></select></label>
+        </div>
+        <div class="ihm-notice"><strong>© Instituto Hidrográfico de la Marina</strong><span>Información no válida para la navegación. La descarga puede tardar con resoluciones altas.</span></div>
+        <output id="ihmStatus" class="ihm-status" aria-live="polite"></output>
+        <footer><button id="cancelIhmButton" class="button" type="button">Cancelar</button><button id="loadIhmButton" class="button button-primary" type="submit">Descargar y abrir</button></footer>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
